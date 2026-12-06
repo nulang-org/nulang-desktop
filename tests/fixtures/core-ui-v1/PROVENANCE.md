@@ -1,0 +1,1 @@
+Exact unmodified JSON fixtures from Apache-2.0 NuLang Core #2931 f0c06ba10657e8544dff48a445e765cb18df675e, path tests/fixtures/ui_protocol/v1. Core remains canonical. SHA256SUMS records byte identity.
