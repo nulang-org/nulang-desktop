@@ -479,7 +479,7 @@ dependencies = [
 [[package]]
 name = "nulang"
 version = "0.1.0"
-source = "git+https://github.com/nulang-org/nulang.git?rev=8e25bc0e2d320a8110f60128121ce99caea56bfe#8e25bc0e2d320a8110f60128121ce99caea56bfe"
+source = "git+https://github.com/nulang-org/nulang.git?rev=ef3261246b303c9fd5538ea43eee7a5ca5d6107b#ef3261246b303c9fd5538ea43eee7a5ca5d6107b"
 dependencies = [
  "ariadne",
  "blake3",
@@ -497,7 +497,6 @@ dependencies = [
  "rand_core 0.6.4",
  "rustc-hash",
  "rustls",
- "rustls-pemfile",
  "rustyline",
  "serde",
  "serde_json",
@@ -527,7 +526,7 @@ dependencies = [
 [[package]]
 name = "nulang-ui-protocol"
 version = "0.1.0"
-source = "git+https://github.com/nulang-org/nulang.git?rev=8e25bc0e2d320a8110f60128121ce99caea56bfe#8e25bc0e2d320a8110f60128121ce99caea56bfe"
+source = "git+https://github.com/nulang-org/nulang.git?rev=ef3261246b303c9fd5538ea43eee7a5ca5d6107b#ef3261246b303c9fd5538ea43eee7a5ca5d6107b"
 dependencies = [
  "serde",
  "serde_json",
@@ -688,15 +687,6 @@ dependencies = [
  "rustls-webpki",
  "subtle",
  "zeroize",
-]
-
-[[package]]
-name = "rustls-pemfile"
-version = "2.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dce314e5fee3f39953d46bb63bb8a46d40c2f8fb7cc5a3b6cab2bde9721d6e50"
-dependencies = [
- "rustls-pki-types",
 ]
 
 [[package]]

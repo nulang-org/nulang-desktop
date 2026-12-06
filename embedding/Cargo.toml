@@ -7,8 +7,8 @@ publish = false
 
 [dependencies]
 nulang-desktop-proof = { path = ".." }
-nulang = { git = "https://github.com/nulang-org/nulang.git", rev = "8e25bc0e2d320a8110f60128121ce99caea56bfe", default-features = false }
-nulang-ui-protocol = { git = "https://github.com/nulang-org/nulang.git", rev = "8e25bc0e2d320a8110f60128121ce99caea56bfe" }
+nulang = { git = "https://github.com/nulang-org/nulang.git", rev = "ef3261246b303c9fd5538ea43eee7a5ca5d6107b", default-features = false }
+nulang-ui-protocol = { git = "https://github.com/nulang-org/nulang.git", rev = "ef3261246b303c9fd5538ea43eee7a5ca5d6107b" }
 
 [profile.dev]
 debug = 0

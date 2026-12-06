@@ -25,7 +25,7 @@ dependencies = [
 [[package]]
 name = "nulang-ui-protocol"
 version = "0.1.0"
-source = "git+https://github.com/nulang-org/nulang.git?rev=8e25bc0e2d320a8110f60128121ce99caea56bfe#8e25bc0e2d320a8110f60128121ce99caea56bfe"
+source = "git+https://github.com/nulang-org/nulang.git?rev=ef3261246b303c9fd5538ea43eee7a5ca5d6107b#ef3261246b303c9fd5538ea43eee7a5ca5d6107b"
 dependencies = [
  "serde",
  "serde_json",
