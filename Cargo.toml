@@ -1,0 +1,10 @@
+[package]
+name = "nulang-desktop-proof"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+nulang-ui-protocol = { git = "https://github.com/nulang-org/nulang.git", rev = "8e25bc0e2d320a8110f60128121ce99caea56bfe" }
+serde_json = "1"
