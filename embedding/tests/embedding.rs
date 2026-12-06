@@ -1,5 +1,8 @@
 use nulang_desktop_embedding::EmbeddedSession;
-use nulang_ui_protocol::{encode_host_message, ActionPlacement, ActionRequest, HostToRuntimeMessage, Revision, RuntimeToHostMessage, WireValue};
+use nulang_ui_protocol::{
+    encode_host_message, ActionPlacement, ActionRequest, HostToRuntimeMessage, Revision,
+    RuntimeToHostMessage, WireValue,
+};
 
 fn request(s: &EmbeddedSession) -> ActionRequest {
     ActionRequest {
@@ -28,7 +31,11 @@ fn actual_compiler_and_vm_apply_authorized_patch() {
     replica.apply_patch(&patch).unwrap();
     assert_eq!(&replica, session.document());
     assert_eq!(replica.revision, Revision(2));
-    let label = replica.nodes.iter().find(|n| n.id.as_str() == "value").unwrap();
+    let label = replica
+        .nodes
+        .iter()
+        .find(|n| n.id.as_str() == "value")
+        .unwrap();
     assert_eq!(label.properties.get("text"), Some(&WireValue::from("42")));
     assert!(send(&mut session, r).is_err());
 }
@@ -58,13 +65,17 @@ fn missing_grant_denies_compiled_action() {
 fn foreign_document_wrong_revision_client_placement_and_payload_denied() {
     let mut s = EmbeddedSession::new("local-a", true).unwrap();
     let before = s.document().clone();
-    let mut r = request(&s); r.document_id = "local-b".into();
+    let mut r = request(&s);
+    r.document_id = "local-b".into();
     assert!(send(&mut s, r).is_err());
-    let mut r = request(&s); r.revision = Revision(0);
+    let mut r = request(&s);
+    r.revision = Revision(0);
     assert!(send(&mut s, r).is_err());
-    let mut r = request(&s); r.placement = ActionPlacement::Client;
+    let mut r = request(&s);
+    r.placement = ActionPlacement::Client;
     assert!(send(&mut s, r).is_err());
-    let mut r = request(&s); r.payload = WireValue::from("untrusted");
+    let mut r = request(&s);
+    r.payload = WireValue::from("untrusted");
     assert!(send(&mut s, r).is_err());
     assert_eq!(&before, s.document());
 }

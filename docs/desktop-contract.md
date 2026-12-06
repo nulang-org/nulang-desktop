@@ -1,5 +1,9 @@
 # Desktop host contract — 0.1 experimental
 
+The [v0.2 direct embedding continuation](desktop-embedding.md) extends the
+private transport and compiler execution path without changing either wire
+protocol. This document retains the predecessor design and provenance.
+
 ## Decision and authority
 
 The standalone desktop host owns system windows, WebView containment, private

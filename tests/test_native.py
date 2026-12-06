@@ -9,9 +9,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class NativeWebView(unittest.TestCase):
     def check_case(self, case, expected):
+        mode = (["--embedded"] if os.environ.get("DESKTOP_EMBEDDED") == "1"
+                else ["--runtime", os.environ["NULANG_RUNTIME"]])
         result = subprocess.run(
             [sys.executable, str(ROOT / "native" / "linux.py"),
-             "--host", os.environ["DESKTOP_HOST"], "--runtime", os.environ["NULANG_RUNTIME"],
+             "--host", os.environ["DESKTOP_HOST"], *mode,
              "--self-test", case],
             capture_output=True, text=True, timeout=35,
         )

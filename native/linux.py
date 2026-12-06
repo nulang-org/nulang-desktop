@@ -4,24 +4,15 @@ import argparse
 import base64
 import hashlib
 import json
-import os
-from pathlib import Path
-import select
-import signal
-import subprocess
-import tempfile
-import time
-import uuid
 
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("WebKit2", "4.1")
 from gi.repository import GLib, Gtk, WebKit2  # noqa: E402
 
-RUNTIME_SHA256 = "961b37bd4adb06e9dc855b21e5877a08151d10a5fa292b727a14bbb24c4cd0b4"
+from transport import Worker
+
 ORIGIN = "about:blank"
-MAX_REQUEST = 4096
-MAX_REPLY = 16384
 
 # Static, hash-allowlisted script; never interpolate user data into HTML.
 # This deliberately supports only the fixture's known nodes and patch operations.
@@ -88,73 +79,6 @@ HTML = ('<!doctype html><html><head><meta charset="utf-8">'
         '<title>NuLang Desktop Proof</title></head><body><h1>NuLang Desktop</h1>'
         '<p id="value"></p><button id="button" disabled>Compute</button>'
         '<script>' + SCRIPT + '</script></body></html>')
-
-class Worker:
-    def __init__(self, host, runtime):
-        host = Path(host).resolve(strict=True)
-        runtime = Path(runtime).resolve(strict=True)
-        with runtime.open("rb") as stream:
-            if hashlib.file_digest(stream, "sha256").hexdigest() != RUNTIME_SHA256:
-                raise RuntimeError("runtime does not match admitted artifact")
-        self.work = tempfile.TemporaryDirectory(prefix="nulang-desktop-proof-")
-        self.proc = None
-        try:
-            self.proc = subprocess.Popen(
-                [str(host), str(runtime), uuid.uuid4().hex],
-                cwd=self.work.name, env={}, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE, start_new_session=True, bufsize=0)
-            self.snapshot = self.read_snapshot()
-        except BaseException:
-            self.close()
-            raise
-
-    def read_snapshot(self):
-        deadline = time.monotonic() + 10
-        data = bytearray()
-        while len(data) <= MAX_REPLY:
-            wait = max(0, deadline - time.monotonic())
-            if not select.select([self.proc.stdout], [], [], wait)[0]:
-                raise RuntimeError("snapshot timeout")
-            chunk = os.read(self.proc.stdout.fileno(), 4096)
-            if not chunk:
-                raise RuntimeError("missing snapshot")
-            data.extend(chunk)
-            if b"\n" in data:
-                if len(data) > MAX_REPLY or data.count(b"\n") != 1 or not data.endswith(b"\n"):
-                    raise RuntimeError("invalid snapshot framing")
-                return json.loads(data)
-        raise RuntimeError("oversized snapshot")
-
-    def invoke(self, message):
-        data = message.encode("utf-8")
-        if len(data) > MAX_REQUEST or b"\n" in data or b"\r" in data:
-            raise RuntimeError("invalid request framing")
-        try:
-            stdout, _stderr = self.proc.communicate(data + b"\n", timeout=10)
-        except subprocess.TimeoutExpired:
-            self.close()
-            raise RuntimeError("runtime deadline exceeded") from None
-        if self.proc.returncode != 0:
-            if stdout:
-                raise RuntimeError("unexpected output on denied request")
-            return None
-        if len(stdout) > MAX_REPLY or stdout.count(b"\n") != 1 or not stdout.endswith(b"\n"):
-            raise RuntimeError("invalid patch framing")
-        return json.loads(stdout)
-
-    def close(self):
-        proc = self.proc
-        if proc is not None:
-            if proc.poll() is None:
-                try:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                proc.wait(timeout=5)
-            for stream in (proc.stdin, proc.stdout, proc.stderr):
-                if stream is not None:
-                    stream.close()
-        self.work.cleanup()
 
 class Desktop:
     def __init__(self, worker, mode):
@@ -325,7 +249,9 @@ class Desktop:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", required=True)
-    parser.add_argument("--runtime", required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--runtime", help="checksum-pinned legacy CLI")
+    mode.add_argument("--embedded", action="store_true", help="trusted compiled embedded broker")
     parser.add_argument("--self-test", choices=["click", "denied", "navigation", "frame"])
     args = parser.parse_args()
     worker = Worker(args.host, args.runtime)

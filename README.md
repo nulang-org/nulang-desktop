@@ -16,9 +16,12 @@ uses the upstream renderer-neutral protocol crate without copying it.
 - Accepts no arbitrary code, OS capability, payload, shell command, remote
   navigation, remote content, or retry. No daemon or external network is needed.
 
-The host constructs the fixture snapshot and patch; this is **not** yet a
-compiler-generated desktop UI, an in-process VM embedding, a general renderer,
-or a call through Core's compiler-backed action-dispatch implementation.
+The host constructs the fixture snapshot and patch. The separate
+`embedding/` proof links the actual minimal-feature Core VM and executes a
+compiler-produced fixed function through Core's compiler-backed zero-argument
+action dispatcher. It is **not** yet a compiler-generated desktop UI,
+general renderer or arbitrary-program embedding API. See the
+[direct embedding continuation](docs/desktop-embedding.md).
 Read [the contract](docs/desktop-contract.md) and [the security limits](SECURITY.md).
 
 ## Local qualification
@@ -45,6 +48,8 @@ For an interactive local window, pass those paths to
 `python3 native/linux.py --host ... --runtime ...`.
 The launcher rejects other runtime hashes. The upstream CI artifact is
 experimental and may expire; do not substitute an unrelated binary.
+
+The direct embedding and bounded-transport regression commands are documented in [desktop embedding](docs/desktop-embedding.md).
 
 No installer, update channel, cloud service, platform SDK, release or production
 readiness claim is included. Independent review and exact-head qualification

@@ -1,22 +1,36 @@
 //! Private stdio host. The executable path and document ID are trusted launcher inputs.
-use nulang_desktop_proof::{Session, MAX_REQUEST};
-use nulang_ui_protocol::encode_runtime_message;
-use std::io::{self, BufRead, Read, Write};
+use nulang_desktop_proof::{serve, Session};
+use std::io::{self, Read};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
 fn compute(runtime: &Path) -> Result<i64, String> {
     // No request data, shell, filesystem/network grants or inherited environment.
-    let output = Command::new(runtime)
+    let mut child = Command::new(runtime)
         .args(["--eval", "40 + 2"])
         .env_clear()
         .stdin(Stdio::null())
-        .output()
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
         .map_err(|e| e.to_string())?;
-    if !output.status.success() || output.stdout.len() > 64 {
+    let mut output = Vec::with_capacity(65);
+    let read_result = child
+        .stdout
+        .take()
+        .ok_or("missing runtime stdout")?
+        .take(65)
+        .read_to_end(&mut output);
+    if read_result.is_err() || output.len() > 64 {
+        let _ = child.kill();
+        child.wait().map_err(|e| e.to_string())?;
+        return Err("oversized or unreadable runtime stdout".into());
+    }
+    let status = child.wait().map_err(|e| e.to_string())?;
+    if !status.success() {
         return Err("runtime failed".into());
     }
-    std::str::from_utf8(&output.stdout)
+    std::str::from_utf8(&output)
         .map_err(|e| e.to_string())?
         .trim()
         .parse::<i64>()
@@ -30,34 +44,10 @@ fn run() -> Result<(), String> {
     }
     let runtime = Path::new(&args[1]);
     let document_id = args[2].to_str().ok_or("invalid document ID")?;
-    let mut session = Session::new(document_id, true)?;
-    let mut stdout = io::stdout().lock();
-    writeln!(
-        stdout,
-        "{}",
-        encode_runtime_message(&session.snapshot()).map_err(|e| e.to_string())?
-    )
-    .and_then(|_| stdout.flush())
-    .map_err(|e| e.to_string())?;
-    let mut line = Vec::new();
-    io::stdin()
-        .lock()
-        .take((MAX_REQUEST + 2) as u64)
-        .read_until(b'\n', &mut line)
-        .map_err(|e| e.to_string())?;
-    if line.pop() != Some(b'\n') || line.len() > MAX_REQUEST {
-        return Err("invalid action framing".into());
-    }
-    let input = std::str::from_utf8(&line).map_err(|e| e.to_string())?;
-    let patch = session.dispatch(input, || compute(runtime))?;
-    writeln!(
-        stdout,
-        "{}",
-        encode_runtime_message(&patch).map_err(|e| e.to_string())?
-    )
-    .and_then(|_| stdout.flush())
-    .map_err(|e| e.to_string())?;
-    Ok(())
+    let session = Session::new(document_id, true)?;
+    serve(session, io::stdin().lock(), io::stdout().lock(), |_| {
+        compute(runtime)
+    })
 }
 
 fn main() {
