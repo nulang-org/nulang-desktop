@@ -116,3 +116,38 @@ fn runtime_failure_does_not_commit_revision() {
     assert_eq!(&before, s.document());
     deny(&mut s, &input); // ambiguous runtime failure consumes the one-shot grant
 }
+
+#[test]
+fn validated_action_is_passed_to_compiler_binding_only_after_authority_check() {
+    let mut s = Session::new("session-a", true).unwrap();
+    let valid = request(&s);
+    let mut invalid = valid.clone();
+    invalid.action_id = "hidden".into();
+    assert!(s
+        .dispatch_bound(&wire(invalid), |_| panic!(
+            "unregistered action reached compiler"
+        ))
+        .is_err());
+    let expected = HostToRuntimeMessage::invoke_action(valid.clone());
+    let patch = s
+        .dispatch_bound(&wire(valid), |message| {
+            assert_eq!(message, &expected);
+            Ok(42)
+        })
+        .unwrap();
+    patch.validate().unwrap();
+}
+
+#[test]
+fn stdio_session_rejects_trailing_frame_without_execution() {
+    let s = Session::new("session-a", true).unwrap();
+    let input = format!("{}\n{{}}\n", wire(request(&s)));
+    let mut out = Vec::new();
+    assert!(
+        nulang_desktop_proof::serve(s, input.as_bytes(), &mut out, |_| {
+            panic!("trailing frame reached compiler")
+        })
+        .is_err()
+    );
+    assert_eq!(out.iter().filter(|&&b| b == b'\n').count(), 1);
+}
