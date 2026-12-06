@@ -56,3 +56,5 @@ readiness claim is included. Independent review and exact-head qualification
 are required before any merge.
 
 [dr]: https://github.com/nulang-org/nulang/blob/2f72f2c31e823a6785bb52fceeadfd6ff43e2cc3/docs/DECISIONS.md
+
+For the review-only Core protocol convergence, compiler transcript compatibility, and authority blockers, see [canonical ingress](docs/canonical-ingress.md).

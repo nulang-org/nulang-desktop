@@ -176,3 +176,45 @@ pub fn serve(
     .and_then(|_| writer.flush())
     .map_err(|e| e.to_string())
 }
+
+/// A read-only semantic replica for compiler-produced transcripts. The upstream
+/// protocol owns validation and patch application; no action is executed here.
+/// Until the live-session lineages converge, unknown fields are rejected
+/// instead of dropping acknowledgement or other state-bearing metadata.
+pub struct DesktopReplica {
+    document: UiDocument,
+}
+
+impl DesktopReplica {
+    fn decode_exact(input: &str) -> Result<RuntimeToHostMessage, String> {
+        if input.len() > 16_384 {
+            return Err("oversized runtime message".into());
+        }
+        let message =
+            nulang_ui_protocol::decode_runtime_message(input).map_err(|e| e.to_string())?;
+        let original: serde_json::Value = serde_json::from_str(input).map_err(|e| e.to_string())?;
+        let canonical = serde_json::to_value(&message).map_err(|e| e.to_string())?;
+        if original != canonical {
+            return Err("unsupported or noncanonical runtime fields".into());
+        }
+        Ok(message)
+    }
+
+    pub fn open(input: &str) -> Result<Self, String> {
+        let RuntimeToHostMessage::Snapshot { document, .. } = Self::decode_exact(input)? else {
+            return Err("initial snapshot required".into());
+        };
+        Ok(Self { document })
+    }
+
+    pub fn document(&self) -> &UiDocument {
+        &self.document
+    }
+
+    pub fn apply(&mut self, input: &str) -> Result<(), String> {
+        let RuntimeToHostMessage::Patch { patch, .. } = Self::decode_exact(input)? else {
+            return Err("patch required after initial snapshot".into());
+        };
+        self.document.apply_patch(&patch).map_err(|e| e.to_string())
+    }
+}
