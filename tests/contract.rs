@@ -1,5 +1,8 @@
 use nulang_desktop_proof::{Session, MAX_REQUEST};
-use nulang_ui_protocol::{ActionPlacement, ActionRequest, HostToRuntimeMessage, Revision, RuntimeToHostMessage, WireValue, encode_host_message};
+use nulang_ui_protocol::{
+    encode_host_message, ActionPlacement, ActionRequest, HostToRuntimeMessage, Revision,
+    RuntimeToHostMessage, WireValue,
+};
 use std::cell::Cell;
 
 fn request(session: &Session) -> ActionRequest {
@@ -19,7 +22,12 @@ fn wire(r: ActionRequest) -> String {
 fn deny(s: &mut Session, input: &str) {
     let before = s.document().clone();
     let invoked = Cell::new(false);
-    assert!(s.dispatch(input, || { invoked.set(true); Ok(42) }).is_err());
+    assert!(s
+        .dispatch(input, || {
+            invoked.set(true);
+            Ok(42)
+        })
+        .is_err());
     assert!(!invoked.get());
     assert_eq!(&before, s.document());
 }
@@ -32,34 +40,55 @@ fn canonical_snapshot_then_atomic_patch() {
     let input = wire(request(&s));
     let patch = s.dispatch(&input, || Ok(42)).unwrap();
     patch.validate().unwrap();
-    let RuntimeToHostMessage::Patch { patch, .. } = patch else { panic!("expected patch") };
+    let RuntimeToHostMessage::Patch { patch, .. } = patch else {
+        panic!("expected patch")
+    };
     let mut replica = before;
     replica.apply_patch(&patch).unwrap();
     assert_eq!(&replica, s.document());
     assert_eq!(replica.revision, Revision(2));
-    let label = replica.nodes.iter().find(|n| n.id.as_str() == "value").unwrap();
+    let label = replica
+        .nodes
+        .iter()
+        .find(|n| n.id.as_str() == "value")
+        .unwrap();
     assert_eq!(label.properties.get("text"), Some(&WireValue::from("42")));
     deny(&mut s, &input);
 }
 #[test]
 fn no_capability_no_execution() {
     let mut s = Session::new("session-a", false).unwrap();
-    let input = wire(request(&s)); deny(&mut s, &input);
+    let input = wire(request(&s));
+    deny(&mut s, &input);
 }
 #[test]
 fn foreign_document_stale_revision_unknown_action_and_wrong_placement_denied() {
     let mut s = Session::new("session-a", true).unwrap();
-    let mut r = request(&s); r.document_id = "session-b".into(); deny(&mut s, &wire(r));
-    let mut r = request(&s); r.revision = Revision(0); deny(&mut s, &wire(r));
-    let mut r = request(&s); r.action_id = "filesystem".into(); deny(&mut s, &wire(r));
-    let mut r = request(&s); r.placement = ActionPlacement::Client; deny(&mut s, &wire(r));
+    let mut r = request(&s);
+    r.document_id = "session-b".into();
+    deny(&mut s, &wire(r));
+    let mut r = request(&s);
+    r.revision = Revision(0);
+    deny(&mut s, &wire(r));
+    let mut r = request(&s);
+    r.action_id = "filesystem".into();
+    deny(&mut s, &wire(r));
+    let mut r = request(&s);
+    r.placement = ActionPlacement::Client;
+    deny(&mut s, &wire(r));
 }
 #[test]
 fn arbitrary_payload_and_bad_identifiers_denied() {
     let mut s = Session::new("session-a", true).unwrap();
-    let mut r = request(&s); r.payload = WireValue::from("evil"); deny(&mut s, &wire(r));
-    let mut r = request(&s); r.correlation_id = "x\ny".into(); deny(&mut s, &wire(r));
-    let mut r = request(&s); r.idempotency_key = "a".repeat(65).into(); deny(&mut s, &wire(r));
+    let mut r = request(&s);
+    r.payload = WireValue::from("evil");
+    deny(&mut s, &wire(r));
+    let mut r = request(&s);
+    r.correlation_id = "x\ny".into();
+    deny(&mut s, &wire(r));
+    let mut r = request(&s);
+    r.idempotency_key = "a".repeat(65).into();
+    deny(&mut s, &wire(r));
 }
 #[test]
 fn rejects_malformed_oversized_unknown_and_duplicate_fields() {
@@ -71,14 +100,19 @@ fn rejects_malformed_oversized_unknown_and_duplicate_fields() {
     deny(&mut s, &extra);
     let duplicate = input.replacen('{', "{\"protocol\":\"nulang-ui-msg/1\",", 1);
     deny(&mut s, &duplicate);
-    deny(&mut s, &input.replace("nulang-ui-msg/1", "nulang-ui-msg/99"));
+    deny(
+        &mut s,
+        &input.replace("nulang-ui-msg/1", "nulang-ui-msg/99"),
+    );
 }
 #[test]
 fn runtime_failure_does_not_commit_revision() {
     let mut s = Session::new("session-a", true).unwrap();
     let before = s.document().clone();
     let input = wire(request(&s));
-    assert!(s.dispatch(&input, || Err("runtime failed".to_owned())).is_err());
+    assert!(s
+        .dispatch(&input, || Err("runtime failed".to_owned()))
+        .is_err());
     assert_eq!(&before, s.document());
     deny(&mut s, &input); // ambiguous runtime failure consumes the one-shot grant
 }
